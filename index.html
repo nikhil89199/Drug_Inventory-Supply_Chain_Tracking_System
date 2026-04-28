@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RxChain — Drug Supply Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;1,400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Tokens ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: linear-gradient(rgb(96, 6, 114),black);
+  --surface:  #0f1013;
+  --raised:   #141519;
+  --border:   #1c1e26;
+  --border2:  #26293a;
+  --text:     #c9cdd8;
+  --sub:      #5a5f72;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'IBM Plex Sans', sans-serif;
+  --green:    #2dd4a0;
+  --blue:     #3fa8f5;
+  --amber:    #f0b94a;
+  --red:      #f05252;
+  --purple:   #b07ef5;
+  --radius:   6px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* ── Shell ──────────────────────────────────────────────────────────────── */
+.shell { display: flex; height: 100vh; overflow: hidden; }
+
+/* ── Sidebar ────────────────────────────────────────────────────────────── */
+aside {
+  width: 210px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.brand {
+  padding: 22px 18px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.brand-name {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--green);
+  letter-spacing: .06em;
+}
+.brand-sub {
+  font-size: 10px;
+  color: var(--sub);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+nav { padding: 14px 10px; flex: 1; }
+nav .nav-group-label {
+  display: block;
+  font-size: 9.5px;
+  color: var(--sub);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  padding: 10px 8px 5px;
+}
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  background: transparent;
+  color: var(--sub);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-align: left;
+  transition: background .12s, color .12s;
+}
+.nav-btn:hover { background: rgba(255,255,255,.04); color: var(--text); }
+.nav-btn.active { background: rgba(45,212,160,.07); color: var(--green); }
+.nav-btn .ni { font-size: 13px; width: 16px; text-align: center; }
+
+.chain-pill {
+  margin: 0 10px 16px;
+  padding: 9px 11px;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--sub);
+}
+.chain-pill .pill-label { margin-bottom: 3px; }
+.chain-pill .pill-val   { font-size: 11px; }
+.pill-ok  { color: var(--green); }
+.pill-err { color: var(--red); }
+
+/* ── Main ───────────────────────────────────────────────────────────────── */
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Pages ──────────────────────────────────────────────────────────────── */
+.page { display: none; flex-direction: column; gap: 18px; }
+.page.active { display: flex; }
+
+.ph { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.ph-title { font-family: var(--mono); font-size: 15px; font-weight: 500; }
+.ph-sub   { font-size: 11.5px; color: var(--sub); margin-top: 2px; }
+
+/* ── Cards ──────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+.card-label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--sub);
+  margin-bottom: 14px;
+}
+
+/* ── Stat row ───────────────────────────────────────────────────────────── */
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.stat-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--sub); }
+.stat-val { font-family: var(--mono); font-size: 24px; font-weight: 500; margin-top: 5px; }
+.c-green  { color: var(--green); }
+.c-blue   { color: var(--blue); }
+.c-amber  { color: var(--amber); }
+.c-red    { color: var(--red); }
+.c-purple { color: var(--purple); }
+.c-sub    { color: var(--sub); }
+
+/* ── Table ──────────────────────────────────────────────────────────────── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+thead th {
+  text-align: left;
+  padding: 7px 12px;
+  font-size: 9.5px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--sub);
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background .1s;
+}
+tbody tr:hover { background: rgba(255,255,255,.022); }
+tbody tr:last-child { border-bottom: none; }
+td { padding: 9px 12px; vertical-align: middle; }
+.mono { font-family: var(--mono); font-size: 11.5px; color: var(--sub); }
+
+/* ── Badges ─────────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.badge::before { content: '●'; font-size: 6px; }
+
+.MANUFACTURED    { background: rgba(63,168,245,.1);  color: var(--blue); }
+.QUALITY_CHECKED { background: rgba(45,212,160,.1);  color: var(--green); }
+.IN_TRANSIT      { background: rgba(240,185,74,.1);  color: var(--amber); }
+.AT_WAREHOUSE    { background: rgba(176,126,245,.12);color: var(--purple); }
+.DISPATCHED      { background: rgba(45,212,160,.08); color: #6df5cc; }
+.DELIVERED       { background: rgba(45,212,160,.15); color: var(--green); }
+.RECALLED        { background: rgba(240,82,82,.12);  color: var(--red); }
+
+/* ── Inputs / Buttons ───────────────────────────────────────────────────── */
+input, select, textarea {
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  padding: 8px 11px;
+  outline: none;
+  transition: border-color .15s;
+  width: 100%;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--green); }
+input::placeholder { color: var(--sub); }
+select option { background: #1a1c24; }
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.fc { display: flex; flex-direction: column; gap: 5px; }
+.fc label { font-size: 10.5px; color: var(--sub); }
+.span2 { grid-column: 1/-1; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  font-family: var(--sans);
+  transition: opacity .15s;
+  white-space: nowrap;
+}
+.btn:hover { opacity: .8; }
+.btn-p { background: var(--green); color: #000; border-color: var(--green); }
+.btn-g { background: transparent; color: var(--sub); border-color: var(--border2); }
+.btn-g:hover { color: var(--text); }
+.btn-sm { padding: 5px 10px; font-size: 11.5px; }
+
+/* ── Timeline ───────────────────────────────────────────────────────────── */
+.timeline { display: flex; flex-direction: column; }
+.tl-row { display: flex; gap: 14px; padding-bottom: 18px; position: relative; }
+.tl-row:last-child { padding-bottom: 0; }
+.tl-row::before {
+  content: '';
+  position: absolute;
+  left: 12px; top: 26px; bottom: 0;
+  width: 1px;
+  background: var(--border2);
+}
+.tl-row:last-child::before { display: none; }
+.tl-dot {
+  width: 25px; height: 25px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border2);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  flex-shrink: 0;
+  z-index: 1;
+  color: var(--sub);
+}
+.dot-green  { border-color: var(--green);  color: var(--green); }
+.dot-blue   { border-color: var(--blue);   color: var(--blue); }
+.dot-amber  { border-color: var(--amber);  color: var(--amber); }
+.dot-red    { border-color: var(--red);    color: var(--red); }
+.dot-purple { border-color: var(--purple); color: var(--purple); }
+.tl-body { flex: 1; padding-top: 3px; }
+.tl-action { font-size: 12.5px; font-weight: 500; }
+.tl-meta   { font-family: var(--mono); font-size: 10px; color: var(--sub); margin-top: 2px; }
+.tl-note   { font-size: 11.5px; color: var(--sub); margin-top: 4px; font-style: italic; }
+
+/* ── Block Explorer ─────────────────────────────────────────────────────── */
+.block-list { display: flex; flex-direction: column; gap: 6px; }
+.block-row {
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 11px 15px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: border-color .12s;
+}
+.block-row:hover { border-color: var(--border2); }
+.blk-num  { font-family: var(--mono); font-size: 10.5px; color: var(--sub); width: 34px; flex-shrink: 0; }
+.blk-hash { font-family: var(--mono); font-size: 10.5px; color: var(--blue); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blk-meta { font-size: 10.5px; color: var(--sub); flex-shrink: 0; }
+.block-detail {
+  display: none;
+  padding: 12px 15px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-top: -5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--sub);
+  word-break: break-all;
+}
+.block-detail .dl { margin-top: 6px; }
+.block-detail .dk { color: var(--text); }
+
+/* ── Modal ──────────────────────────────────────────────────────────────── */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  backdrop-filter: blur(4px);
+}
+.overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 22px 24px;
+  width: 500px;
+  max-width: 96vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: mIn .16s ease;
+}
+@keyframes mIn { from { transform: translateY(10px); opacity: 0; } }
+.modal-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.modal-title { font-family: var(--mono); font-size: 13.5px; font-weight: 500; }
+.modal-close { background: none; border: none; color: var(--sub); cursor: pointer; font-size: 17px; }
+.modal-close:hover { color: var(--text); }
+
+/* ── Drug info header ───────────────────────────────────────────────────── */
+.drug-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.drug-icon {
+  width: 40px; height: 40px;
+  border-radius: 7px;
+  background: rgba(45,212,160,.07);
+  border: 1px solid rgba(45,212,160,.15);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 9px; margin: 14px 0; }
+.mi label { font-size: 9.5px; color: var(--sub); text-transform: uppercase; letter-spacing: .07em; }
+.mi span  { display: block; font-family: var(--mono); font-size: 11.5px; margin-top: 1px; }
+
+.divider { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+/* ── Search bar ─────────────────────────────────────────────────────────── */
+.search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.search-row input { width: 210px; }
+
+/* ── Toast ──────────────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 22px; right: 22px;
+  background: var(--raised);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 11px 16px;
+  font-size: 12px;
+  display: none;
+  z-index: 300;
+  max-width: 300px;
+  animation: mIn .18s ease;
+}
+#toast.ok  { border-color: var(--green); color: var(--green); }
+#toast.err { border-color: var(--red);   color: var(--red); }
+
+/* ── Spinner ────────────────────────────────────────────────────────────── */
+.spin {
+  display: inline-block; width: 13px; height: 13px;
+  border: 1.5px solid var(--border2);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: rot .55s linear infinite;
+  vertical-align: middle;
+}
+@keyframes rot { to { transform: rotate(360deg); } }
+
+.empty { padding: 36px; text-align: center; color: var(--sub); font-size: 12px; }
+.flex  { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.ml    { margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+<aside>
+  <div class="brand">
+    <div class="brand-name">RxChain</div>
+    <div class="brand-sub">Supply Tracker</div>
+  </div>
+
+  <nav>
+    <span class="nav-group-label">Monitor</span>
+    <button class="nav-btn active" data-page="dashboard">
+      <span class="ni">◈</span> Dashboard
+    </button>
+    <button class="nav-btn" data-page="inventory">
+      <span class="ni">⊞</span> Inventory
+    </button>
+
+    <span class="nav-group-label">Actions</span>
+    <button class="nav-btn" id="btn-register">
+      <span class="ni">＋</span> Register Drug
+    </button>
+    <button class="nav-btn" data-page="tx-form">
+      <span class="ni">⇄</span> Add Transaction
+    </button>
+
+    <span class="nav-group-label">Ledger</span>
+    <button class="nav-btn" data-page="explorer">
+      <span class="ni">⛓</span> Block Explorer
+    </button>
+  </nav>
+
+  <div class="chain-pill">
+    <div class="pill-label">Chain Integrity</div>
+    <div class="pill-val" id="chain-status-text">Checking…</div>
+  </div>
+</aside>
+
+<!-- ── Main ─────────────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Dashboard -->
+  <div class="page active" id="page-dashboard">
+    <div class="ph">
+      <div>
+        <div class="ph-title">Dashboard</div>
+        <div class="ph-sub">Live supply chain overview</div>
+      </div>
+      <button class="btn btn-g btn-sm" onclick="loadDashboard()">↻ Refresh</button>
+    </div>
+    <div class="stats" id="stats-grid">
+      <div class="stat"><div class="stat-lbl">Drugs Registered</div><div class="stat-val c-blue" id="st-drugs">—</div></div>
+      <div class="stat"><div class="stat-lbl">Blocks Mined</div><div class="stat-val c-green" id="st-blocks">—</div></div>
+      <div class="stat"><div class="stat-lbl">Transactions</div><div class="stat-val" id="st-txs">—</div></div>
+      <div class="stat"><div class="stat-lbl">Recalls</div><div class="stat-val c-amber" id="st-recalls">—</div></div>
+    </div>
+    <div class="card">
+      <div class="card-label">Recent Inventory</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Drug ID</th><th>Name</th><th>Manufacturer</th>
+            <th>Batch</th><th>Qty</th><th>Status</th>
+          </tr></thead>
+          <tbody id="dash-tbody"><tr><td colspan="6" class="empty"><span class="spin"></span></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory -->
+  <div class="page" id="page-inventory">
+    <div class="ph">
+      <div>
+        <div class="ph-title">Inventory</div>
+        <div class="ph-sub">All registered drug batches</div>
+      </div>
+      <div class="search-row">
+        <input id="search-q" placeholder="Search name, ID, batch…" oninput="debounceSearch()">
+        <button class="btn btn-p btn-sm" id="btn-reg-inv">+ Register</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Drug ID</th><th>Name</th><th>Manufacturer</th>
+            <th>Batch</th><th>Expiry</th><th>Qty</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="inv-tbody"><tr><td colspan="8" class="empty"><span class="spin"></span></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Transaction -->
+  <div class="page" id="page-tx-form">
+    <div class="ph">
+      <div>
+        <div class="ph-title">Add Transaction</div>
+        <div class="ph-sub">Record a supply chain event on-chain</div>
+      </div>
+    </div>
+    <div class="card" style="max-width:540px">
+      <div class="card-label">Transaction Details</div>
+      <div class="form-grid">
+        <div class="fc span2">
+          <label>Drug ID *</label>
+          <input id="tx-drug" placeholder="e.g. DRG-001">
+        </div>
+        <div class="fc">
+          <label>Action *</label>
+          <select id="tx-action"></select>
+        </div>
+        <div class="fc">
+          <label>Temperature (°C)</label>
+          <input id="tx-temp" type="number" placeholder="Optional">
+        </div>
+        <div class="fc">
+          <label>Actor Name *</label>
+          <input id="tx-actor" placeholder="e.g. LogiTrans Pvt Ltd">
+        </div>
+        <div class="fc">
+          <label>Actor Role *</label>
+          <input id="tx-role" placeholder="e.g. Logistics">
+        </div>
+        <div class="fc span2">
+          <label>Location *</label>
+          <input id="tx-loc" placeholder="e.g. Mumbai Warehouse">
+        </div>
+        <div class="fc span2">
+          <label>Notes</label>
+          <textarea id="tx-notes" rows="2" placeholder="Optional notes…"></textarea>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <button class="btn btn-p" onclick="submitTx()">Record → Mine Block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Block Explorer -->
+  <div class="page" id="page-explorer">
+    <div class="ph">
+      <div>
+        <div class="ph-title">Block Explorer</div>
+        <div class="ph-sub">Immutable on-chain ledger</div>
+      </div>
+      <div id="verify-badge"></div>
+    </div>
+    <div class="block-list" id="block-list">
+      <div class="empty"><span class="spin"></span></div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- ── Drug Detail Modal ─────────────────────────────────────────────────── -->
+<div class="overlay" id="detail-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="detail-title">Drug Detail</div>
+      <button class="modal-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div id="detail-body"><div class="empty"><span class="spin"></span></div></div>
+  </div>
+</div>
+
+<!-- ── Register Modal ────────────────────────────────────────────────────── -->
+<div class="overlay" id="reg-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Register New Drug Batch</div>
+      <button class="modal-close" onclick="closeReg()">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="fc"><label>Drug Name *</label><input id="r-name" placeholder="Amoxicillin 500mg"></div>
+      <div class="fc"><label>Manufacturer *</label><input id="r-mfr" placeholder="PharmaCorp Ltd"></div>
+      <div class="fc"><label>Batch Number *</label><input id="r-batch" placeholder="B2025-001"></div>
+      <div class="fc"><label>Quantity *</label><input id="r-qty" type="number" placeholder="5000"></div>
+      <div class="fc"><label>Unit</label><input id="r-unit" value="units"></div>
+      <div class="fc"><label>Composition</label><input id="r-comp" placeholder="Active ingredient(s)"></div>
+      <div class="fc"><label>Manufacture Date *</label><input id="r-mdate" type="date"></div>
+      <div class="fc"><label>Expiry Date *</label><input id="r-exp" type="date"></div>
+      <div class="fc span2"><label>Storage Temperature</label><input id="r-storage" value="15–25 °C"></div>
+    </div>
+    <div style="margin-top:18px;display:flex;gap:9px">
+      <button class="btn btn-p" onclick="submitReg()">Register → Mine Block</button>
+      <button class="btn btn-g" onclick="closeReg()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ─────────────────────────────────────────────────────────────── -->
+<div id="toast"></div>
+
+<script>
+const API = 'http://127.0.0.1:5000/api';
+
+// ── Status helpers ───────────────────────────────────────────────────────────
+const STATUS_DOT = {
+  MANUFACTURED:    'dot-blue',
+  QUALITY_CHECKED: 'dot-green',
+  IN_TRANSIT:      'dot-amber',
+  AT_WAREHOUSE:    'dot-purple',
+  DISPATCHED:      'dot-green',
+  DELIVERED:       'dot-green',
+  RECALLED:        'dot-red',
+};
+const STATUS_ICON = {
+  MANUFACTURED: '🏭', QUALITY_CHECKED: '✓', IN_TRANSIT: '→',
+  AT_WAREHOUSE: '▣', DISPATCHED: '⤴', DELIVERED: '✓', RECALLED: '!',
+};
+
+function badge(s) {
+  return s
+    ? `<span class="badge ${s}">${s.replace(/_/g,' ')}</span>`
+    : '—';
+}
+function ts(t) {
+  return new Date(t * 1000).toLocaleString(undefined, {
+    month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'
+  });
+}
+
+// ── API ──────────────────────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  try {
+    const r = await fetch(API + path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+    });
+    return r.json();
+  } catch {
+    toast('Cannot reach API — is app.py running?', 'err');
+    throw new Error('API unreachable');
+  }
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let _toastTimer;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = type;
+  el.style.display = 'block';
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.style.display = 'none', 3400);
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.page;
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`page-${id}`).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'dashboard') loadDashboard();
+    if (id === 'inventory') loadInventory();
+    if (id === 'explorer')  loadExplorer();
+    if (id === 'tx-form')   loadStatuses();
+  });
+});
+
+// Register buttons in sidebar & inventory
+document.getElementById('btn-register').addEventListener('click', openReg);
+document.getElementById('btn-reg-inv').addEventListener('click', openReg);
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const [stats, drugs] = await Promise.all([api('/stats'), api('/drugs')]);
+
+  document.getElementById('st-drugs').textContent   = stats.total_drugs;
+  document.getElementById('st-blocks').textContent  = stats.total_blocks;
+  document.getElementById('st-txs').textContent     = stats.total_transactions;
+  document.getElementById('st-recalls').textContent = stats.status_distribution?.RECALLED ?? 0;
+
+  const cst = document.getElementById('chain-status-text');
+  cst.textContent = stats.chain_valid ? '● Valid' : '✕ Tampered';
+  cst.className   = 'pill-val ' + (stats.chain_valid ? 'pill-ok' : 'pill-err');
+
+  const tbody = document.getElementById('dash-tbody');
+  tbody.innerHTML = drugs.slice(0, 8).map(d => `
+    <tr onclick="openDetail('${d.drug_id}')">
+      <td class="mono">${d.drug_id}</td>
+      <td>${d.drug_name}</td>
+      <td>${d.manufacturer}</td>
+      <td class="mono">${d.batch_number}</td>
+      <td>${d.quantity.toLocaleString()} ${d.unit}</td>
+      <td>${badge(d.current_status)}</td>
+    </tr>`).join('') || `<tr><td colspan="6" class="empty">No drugs registered yet.</td></tr>`;
+}
+
+// ── Inventory ─────────────────────────────────────────────────────────────────
+async function loadInventory(q = '') {
+  const drugs = await api(`/drugs${q ? '?q=' + encodeURIComponent(q) : ''}`);
+  const tbody = document.getElementById('inv-tbody');
+  tbody.innerHTML = drugs.map(d => `
+    <tr onclick="openDetail('${d.drug_id}')">
+      <td class="mono">${d.drug_id}</td>
+      <td>${d.drug_name}</td>
+      <td>${d.manufacturer}</td>
+      <td class="mono">${d.batch_number}</td>
+      <td>${d.expiry_date}</td>
+      <td>${d.quantity.toLocaleString()}</td>
+      <td>${badge(d.current_status)}</td>
+      <td><button class="btn btn-g btn-sm" onclick="event.stopPropagation();prefillTx('${d.drug_id}')">+ TX</button></td>
+    </tr>`).join('') || `<tr><td colspan="8" class="empty">No results.</td></tr>`;
+}
+
+let _sTimer;
+function debounceSearch() {
+  clearTimeout(_sTimer);
+  _sTimer = setTimeout(() => loadInventory(document.getElementById('search-q').value), 260);
+}
+
+// ── Drug Detail Modal ─────────────────────────────────────────────────────────
+async function openDetail(drug_id) {
+  document.getElementById('detail-overlay').classList.add('open');
+  document.getElementById('detail-title').textContent = drug_id;
+  document.getElementById('detail-body').innerHTML = '<div class="empty"><span class="spin"></span></div>';
+
+  const data = await api(`/drugs/${drug_id}`);
+  const b    = data.batch;
+
+  document.getElementById('detail-body').innerHTML = `
+    <div class="drug-head">
+      <div class="drug-icon">💊</div>
+      <div>
+        <div style="font-size:14px;font-weight:500">${b.drug_name}</div>
+        <div style="margin-top:5px">${badge(data.current_status)}</div>
+      </div>
+    </div>
+    <hr class="divider">
+    <div class="meta-grid">
+      <div class="mi"><label>Manufacturer</label><span>${b.manufacturer}</span></div>
+      <div class="mi"><label>Batch No.</label><span>${b.batch_number}</span></div>
+      <div class="mi"><label>Quantity</label><span>${b.quantity.toLocaleString()} ${b.unit}</span></div>
+      <div class="mi"><label>Mfg. Date</label><span>${b.manufacture_date}</span></div>
+      <div class="mi"><label>Expiry</label><span>${b.expiry_date}</span></div>
+      <div class="mi"><label>Storage</label><span>${b.storage_temp}</span></div>
+      ${b.composition ? `<div class="mi"><label>Composition</label><span>${b.composition}</span></div>` : ''}
+    </div>
+    <hr class="divider">
+    <div style="font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--sub);margin-bottom:14px">Supply Chain History</div>
+    <div class="timeline">
+      ${data.history.map(tx => `
+        <div class="tl-row">
+          <div class="tl-dot ${STATUS_DOT[tx.action] || ''}">${STATUS_ICON[tx.action] || '●'}</div>
+          <div class="tl-body">
+            <div class="tl-action">${tx.action.replace(/_/g,' ')}</div>
+            <div class="tl-meta">${tx.actor} · ${tx.actor_role} · ${tx.location} · ${ts(tx.timestamp)}</div>
+            ${tx.temperature_log != null ? `<div class="tl-meta">🌡 ${tx.temperature_log}°C</div>` : ''}
+            ${tx.notes ? `<div class="tl-note">${tx.notes}</div>` : ''}
+          </div>
+        </div>`).join('')}
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn btn-g btn-sm" onclick="closeDetail();prefillTx('${drug_id}')">+ Add Transaction</button>
+    </div>`;
+}
+function closeDetail() { document.getElementById('detail-overlay').classList.remove('open'); }
+
+// ── Register Modal ────────────────────────────────────────────────────────────
+function openReg()  { document.getElementById('reg-overlay').classList.add('open'); }
+function closeReg() { document.getElementById('reg-overlay').classList.remove('open'); }
+
+async function submitReg() {
+  const payload = {
+    drug_name:        document.getElementById('r-name').value.trim(),
+    manufacturer:     document.getElementById('r-mfr').value.trim(),
+    batch_number:     document.getElementById('r-batch').value.trim(),
+    quantity:         document.getElementById('r-qty').value,
+    unit:             document.getElementById('r-unit').value.trim(),
+    composition:      document.getElementById('r-comp').value.trim(),
+    manufacture_date: document.getElementById('r-mdate').value,
+    expiry_date:      document.getElementById('r-exp').value,
+    storage_temp:     document.getElementById('r-storage').value.trim(),
+  };
+  if (!payload.drug_name || !payload.manufacturer || !payload.batch_number || !payload.quantity) {
+    toast('Please fill all required fields.', 'err'); return;
+  }
+  const res = await api('/drugs', { method:'POST', body: JSON.stringify(payload) });
+  if (res.error) { toast(res.error, 'err'); return; }
+  toast(`✓ Registered ${res.drug_id}`);
+  closeReg();
+  loadDashboard();
+}
+
+// ── Transaction ───────────────────────────────────────────────────────────────
+async function loadStatuses() {
+  const statuses = await api('/statuses');
+  const sel = document.getElementById('tx-action');
+  sel.innerHTML = statuses.map(s => `<option value="${s}">${s.replace(/_/g,' ')}</option>`).join('');
+}
+
+function prefillTx(drug_id) {
+  // Switch to tx page without changing active nav highlight for brevity
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-tx-form').classList.add('active');
+  loadStatuses();
+  document.getElementById('tx-drug').value = drug_id;
+}
+
+async function submitTx() {
+  const drug_id = document.getElementById('tx-drug').value.trim();
+  const raw_temp = document.getElementById('tx-temp').value;
+  const payload = {
+    action:           document.getElementById('tx-action').value,
+    actor:            document.getElementById('tx-actor').value.trim(),
+    actor_role:       document.getElementById('tx-role').value.trim(),
+    location:         document.getElementById('tx-loc').value.trim(),
+    notes:            document.getElementById('tx-notes').value.trim(),
+    temperature_log:  raw_temp !== '' ? parseFloat(raw_temp) : null,
+  };
+  if (!drug_id || !payload.actor || !payload.actor_role || !payload.location) {
+    toast('Please fill all required fields.', 'err'); return;
+  }
+  const res = await api(`/drugs/${drug_id}/transaction`, { method:'POST', body: JSON.stringify(payload) });
+  if (res.error) { toast(res.error, 'err'); return; }
+  toast(`✓ Transaction mined: ${res.tx_id.slice(0,8)}…`);
+  ['tx-drug','tx-actor','tx-role','tx-loc','tx-notes','tx-temp'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+
+// ── Block Explorer ────────────────────────────────────────────────────────────
+async function loadExplorer() {
+  const [chain, verify] = await Promise.all([api('/chain'), api('/verify')]);
+
+  document.getElementById('verify-badge').innerHTML = verify.valid
+    ? `<span class="badge QUALITY_CHECKED">● Chain Valid</span>`
+    : `<span class="badge RECALLED">✕ Tampered</span>`;
+
+  const list = document.getElementById('block-list');
+  list.innerHTML = chain.chain.slice().reverse().map(b => `
+    <div>
+      <div class="block-row" onclick="toggleBlock(${b.index})">
+        <span class="blk-num">#${b.index}</span>
+        <span class="blk-hash">${b.hash}</span>
+        <span class="blk-meta">${b.tx_count} tx &middot; ${ts(b.timestamp)}</span>
+      </div>
+      <div class="block-detail" id="blk-${b.index}">
+        <div class="dl"><span class="dk">Hash &nbsp;&nbsp;:</span> ${b.hash}</div>
+        <div class="dl"><span class="dk">Prev &nbsp;&nbsp;:</span> ${b.previous_hash}</div>
+        <div class="dl"><span class="dk">Nonce &nbsp;:</span> ${b.nonce}</div>
+        <div class="dl"><span class="dk">Transactions (${b.tx_count}):</span></div>
+        ${b.transactions.map(tx => `
+          <div style="margin-top:7px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:4px">
+            <div style="color:var(--text)">${tx.action.replace(/_/g,' ')} · ${tx.drug_id}</div>
+            <div>${tx.actor} · ${tx.actor_role} · ${tx.location}</div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function toggleBlock(idx) {
+  const el = document.getElementById(`blk-${idx}`);
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+
+// ── Close overlays on backdrop click ─────────────────────────────────────────
+['detail-overlay','reg-overlay'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+loadDashboard();
+loadStatuses();
+</script>
+</body>
+</html>
